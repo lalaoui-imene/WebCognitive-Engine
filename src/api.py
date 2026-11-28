@@ -281,6 +281,7 @@ def indexer_documents():
     }
 
 
+
 # ============================================================
 # ROUTE D'INTERROGATION DU RAG
 # ============================================================
@@ -297,9 +298,52 @@ def poser_question(donnees: QuestionRAG):
 
     try:
 
-        from src.rag import (
-            rechercher_passages,
-            generer_reponse
+        from src.rag import executer_rag
+
+        # 1. Exécution du pipeline RAG
+
+        resultat = executer_rag(
+            donnees.question
+        )
+
+        reponse = resultat["reponse"]
+        passages = resultat.get("sources", [])
+
+        # 2. Construction des sources pertinentes
+
+        sources = []
+
+        for passage in passages:
+
+            source = {
+                "numero": passage["numero"],
+                "document": passage["source"],
+                "numero_page": passage.get("numero_page"),
+                "chunk_id": passage["chunk_id"],
+                "score_reranking": passage["score_reranking"],
+                "extrait": passage["texte"][:500]
+            }
+
+            sources.append(source)
+
+        # 3. Réponse JSON
+
+        return {
+            "question": donnees.question,
+            "reponse": reponse,
+            "nombre_sources": len(sources),
+            "sources": sources
+        }
+
+    except HTTPException:
+
+        raise
+
+    except Exception as erreur:
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(erreur)
         )
 
         # ----------------------------------------------------

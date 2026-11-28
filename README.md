@@ -124,7 +124,7 @@ Interface web Streamlit
 | all-MiniLM-L6-v2 | Modèle d'embedding |
 | Cross-Encoder MiniLM | Reranking des passages |
 | Ollama | Exécution locale du modèle de langage |
-| Qwen2.5:7b | Génération des réponses |
+| qwen2.5:3b | Génération des réponses |
 | FastAPI | API REST |
 | Streamlit | Interface web |
 | Plotly | Visualisations interactives |
@@ -169,7 +169,7 @@ Les répertoires de données locales ne sont pas tous publiés sur GitHub. Ils p
 ### Prérequis
 
 - Python et Git installés.
-- Ollama installé pour exécuter le modèle local `qwen2.5:7b`.
+- Ollama installé pour exécuter le modèle local `qwen2.5:3b`.
 - Un corpus documentaire disponible localement pour construire la base ChromaDB.
 
 **Important :** les 34 documents scientifiques sont disponibles dans le dossier `corpus_complet/` du dépôt GitHub. La base vectorielle `chroma_db/` et les données intermédiaires doivent être reconstruites localement en suivant les étapes ci-dessous.
@@ -206,7 +206,7 @@ Si l'activation PowerShell est bloquée par la politique d'exécution, il est é
 Télécharger le modèle local :
 
 ```powershell
-ollama pull qwen2.5:7b
+ollama pull qwen2.5:3b
 ```
 
 Vérifier qu'Ollama est lancé. Si son service n'est pas déjà actif, démarrer dans un terminal séparé :

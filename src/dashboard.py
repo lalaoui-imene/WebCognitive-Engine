@@ -86,17 +86,21 @@ MOTS_CLES = {
 # DESIGN BLEU NUIT
 # ============================================================
 
+# ============================================================
+# DESIGN CLAIR ET LISIBLE
+# ============================================================
+
 st.markdown(
     """
     <style>
 
     .stApp {
-        background-color: #080f1f;
-        color: #e2e8f0;
+        background-color: #F8FAFC !important;
+        color: #0F172A !important;
     }
 
     [data-testid="stHeader"] {
-        background: transparent;
+        background: #F8FAFC !important;
     }
 
     .block-container {
@@ -108,19 +112,21 @@ st.markdown(
     .stApp h1,
     .stApp h2,
     .stApp h3,
-    .stApp p {
-        color: #e2e8f0;
+    .stApp p,
+    .stApp strong {
+        color: #0F172A !important;
     }
 
-    /* EN-TÊTE */
+    /* EN-TETE */
 
     .dashboard-intro {
         background: linear-gradient(
             120deg,
-            #142b4c,
-            #101a30
+            #DBEAFE,
+            #EFF6FF,
+            #FFFFFF
         );
-        border: 1px solid #2a4b76;
+        border: 1px solid #BFDBFE;
         border-radius: 22px;
         padding: 30px 35px;
         margin-bottom: 28px;
@@ -129,12 +135,12 @@ st.markdown(
     .dashboard-title {
         font-size: 2rem;
         font-weight: 800;
-        color: #f8fafc;
+        color: #0F172A !important;
         line-height: 1.3;
     }
 
     .dashboard-description {
-        color: #b6c7de;
+        color: #334155 !important;
         margin-top: 15px;
         font-size: 1rem;
         line-height: 1.7;
@@ -143,36 +149,47 @@ st.markdown(
     /* INDICATEURS */
 
     [data-testid="stMetric"] {
-        background: #142540;
-        border: 1px solid #294466;
+        background: #FFFFFF !important;
+        border: 1px solid #CBD5E1;
         border-radius: 16px;
         padding: 20px;
     }
 
     [data-testid="stMetricLabel"] p {
-        color: #cbd5e1 !important;
+        color: #334155 !important;
     }
 
-    [data-testid="stMetricValue"] {
-        color: #60a5fa !important;
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricValue"] * {
+        color: #1D4ED8 !important;
+        font-weight: 700;
     }
 
-    /* ENCADRÉS */
+    /* ENCADRES */
 
     [data-testid="stAlert"] {
-        background-color: #172b49 !important;
-        border: 1px solid #355477 !important;
+        background-color: #EFF6FF !important;
+        border: 1px solid #BFDBFE !important;
         border-radius: 14px;
     }
 
     [data-testid="stAlert"] p {
-        color: #dbeafe !important;
+        color: #1E3A8A !important;
     }
 
     /* TEXTE SECONDAIRE */
 
     [data-testid="stCaptionContainer"] p {
-        color: #a3b4cc !important;
+        color: #475569 !important;
+    }
+
+    /* GRAPHIQUES */
+
+    [data-testid="stPlotlyChart"] {
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 16px;
+        overflow: hidden;
     }
 
     </style>
@@ -322,68 +339,73 @@ def charger_statistiques():
 def ameliorer_graphique(fig):
 
     fig.update_layout(
-        template="plotly_dark",
+        template="plotly_white",
 
         font=dict(
-            color="#e2e8f0",
+            color="#334155",
             size=13
         ),
 
         title_font=dict(
-            color="#f8fafc",
+            color="#0F172A",
             size=18
         ),
 
         legend=dict(
             font=dict(
-                color="#e2e8f0"
+                color="#334155"
             ),
             title_font=dict(
-                color="#e2e8f0"
+                color="#0F172A"
             ),
         ),
 
-        paper_bgcolor="#142540",
-        plot_bgcolor="#142540",
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
 
         margin=dict(
             l=35,
             r=30,
             t=75,
-            b=50
+            b=65
         ),
 
         hoverlabel=dict(
-            bgcolor="#25456d",
-            font_color="#ffffff"
+            bgcolor="#1E40AF",
+            font_color="#FFFFFF"
         ),
     )
 
     fig.update_xaxes(
         tickfont=dict(
-            color="#cbd5e1"
+            color="#334155"
         ),
         title_font=dict(
-            color="#cbd5e1"
+            color="#0F172A"
         ),
-        gridcolor="#355477",
-        zerolinecolor="#355477"
+        gridcolor="#E2E8F0",
+        zerolinecolor="#CBD5E1",
+        automargin=True
     )
 
     fig.update_yaxes(
         tickfont=dict(
-            color="#cbd5e1"
+            color="#334155"
         ),
         title_font=dict(
-            color="#cbd5e1"
+            color="#0F172A"
         ),
-        gridcolor="#355477",
-        zerolinecolor="#355477"
+        gridcolor="#E2E8F0",
+        zerolinecolor="#CBD5E1",
+        automargin=True
+    )
+
+    fig.update_traces(
+        textfont_color="#0F172A",
+        selector=dict(type="pie")
     )
 
     return fig
-
-
 # ============================================================
 # EN-TÊTE
 # ============================================================

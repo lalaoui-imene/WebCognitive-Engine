@@ -2,9 +2,11 @@
 from pathlib import Path
 import re
 import unicodedata
+import time
 
 import requests
 import chromadb
+
 from sentence_transformers import SentenceTransformer, CrossEncoder
 
 
@@ -13,11 +15,12 @@ from sentence_transformers import SentenceTransformer, CrossEncoder
 # ============================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 CHROMA_DIR = BASE_DIR / "chroma_db"
 
 MODELE_EMBEDDING = "all-MiniLM-L6-v2"
 MODELE_RERANKING = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-MODELE_LLM = "qwen2.5:7b"
+MODELE_LLM =  "qwen2.5:3b"
 
 NOM_COLLECTION = "webcognitive_documents_pages"
 URL_OLLAMA = "http://127.0.0.1:11434/api/chat"
@@ -32,7 +35,7 @@ LONGUEUR_CONTEXTE = 850
 
 TIMEOUT_OLLAMA = 360
 NUM_CTX = 4096
-NUM_PREDICT = 650
+NUM_PREDICT = 350
 
 
 # ============================================================
@@ -42,6 +45,7 @@ NUM_PREDICT = 650
 print("Connexion à ChromaDB...")
 
 client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+
 collection = client.get_collection(name=NOM_COLLECTION)
 
 print(
@@ -50,9 +54,11 @@ print(
 )
 
 print("Chargement du modèle d'embedding...")
+
 modele_embedding = SentenceTransformer(MODELE_EMBEDDING)
 
 print("Chargement du modèle de reranking...")
+
 modele_reranking = CrossEncoder(MODELE_RERANKING)
 
 print("Modèles chargés avec succès.")
@@ -63,7 +69,9 @@ print("Modèles chargés avec succès.")
 # ============================================================
 
 def normaliser_texte(texte):
+
     texte = unicodedata.normalize("NFD", str(texte).lower())
+
     return "".join(
         caractere
         for caractere in texte
@@ -72,53 +80,65 @@ def normaliser_texte(texte):
 
 
 def contient_expression(texte, expression):
+
     texte = normaliser_texte(texte)
     expression = normaliser_texte(expression)
 
     motif = r"(?<!\w)" + re.escape(expression) + r"(?!\w)"
+
     return re.search(motif, texte) is not None
 
 
 def analyser_question(question):
+
     themes = {
+
         "definition": [
             "qu'est-ce", "definition", "definir",
             "c'est quoi", "que signifie"
         ],
+
         "applications": [
             "application", "applications", "utilisation",
             "utilise", "utiliser", "usage",
             "cas concret", "exemple", "comment"
         ],
+
         "diagnostic": [
             "diagnostic", "diagnostiquer",
             "detection", "detecter"
         ],
+
         "traitement": [
             "traitement", "traitements", "therapie",
             "therapeutique", "personnaliser",
             "personnalise", "personnalisee",
             "individualise", "medecine personnalisee"
         ],
+
         "suivi": [
             "suivi", "surveillance", "monitoring",
             "evolution du patient"
         ],
+
         "prediction": [
             "prediction", "predire", "anticiper",
             "prevention", "risque de maladie"
         ],
+
         "limites": [
             "limite", "limites", "obstacle",
             "difficulte", "defi", "barriere",
             "risque", "frein", "probleme",
             "contraintes"
         ],
+
         "ethique": [
             "ethique", "confidentialite",
             "vie privee", "protection des donnees",
             "consentement", "biais algorithmique"
         ],
+
         "benefices": [
             "avantage", "avantages", "benefice",
             "benefices", "apport", "apports",
@@ -129,40 +149,50 @@ def analyser_question(question):
     aspects = []
 
     for aspect, mots_cles in themes.items():
+
         if any(
             contient_expression(question, mot)
             for mot in mots_cles
         ):
+
             aspects.append(aspect)
 
     return aspects or ["general"]
 
 
 def identifier_specialite(question):
+
     specialites = {
+
         "cardiology and cardiovascular medicine": [
             "cardiologie", "cardiaque",
             "cardiovasculaire", "coeur", "arythmie"
         ],
+
         "oncology and cancer care": [
             "oncologie", "cancer", "tumeur"
         ],
+
         "neurology and brain disorders": [
             "neurologie", "cerveau", "neurologique"
         ],
+
         "diabetes and endocrinology": [
             "diabete", "diabetique", "endocrinologie"
         ],
+
         "surgery and surgical planning": [
             "chirurgie", "chirurgical", "operation"
         ]
     }
 
     for specialite, mots in specialites.items():
+
         if any(
             contient_expression(question, mot)
             for mot in mots
         ):
+
             return specialite
 
     return "healthcare and personalized medicine"
@@ -173,57 +203,69 @@ def identifier_specialite(question):
 # ============================================================
 
 def reformuler_question(question):
+
     aspects = analyser_question(question)
+
     specialite = identifier_specialite(question)
 
     formulations = {
+
         "definition": (
             "Definition of medical digital twins, "
             "virtual patient or organ models updated "
             "using real-world clinical data."
         ),
+
         "applications": (
             "Clinical applications of patient-specific "
             "digital twins, medical use cases, "
             "simulations and clinical decision support."
         ),
+
         "diagnostic": (
             "Medical digital twins for personalized "
             "diagnosis, disease detection and "
             "patient-specific clinical assessment."
         ),
+
         "traitement": (
             "Digital twins for personalized treatment "
             "planning, therapy optimization, simulation "
             "of therapeutic interventions and "
             "patient-specific treatment response."
         ),
+
         "suivi": (
             "Digital twins for patient monitoring, "
             "longitudinal follow-up and disease "
             "progression assessment."
         ),
+
         "prediction": (
             "Predictive digital twins for disease "
             "progression, risk assessment and "
             "preventive medicine."
         ),
+
         "limites": (
             "Clinical limitations of medical digital "
             "twins, model validation, interoperability, "
             "computational requirements, clinical "
             "adoption and regulatory challenges."
         ),
+
         "ethique": (
             "Ethical challenges of medical digital "
             "twins, patient privacy, consent, "
             "algorithmic bias and data protection."
         ),
+
         "benefices": (
             "Benefits of digital twins for precision "
             "medicine, individualized patient care, "
             "diagnosis and treatment outcomes."
         ),
+
         "general": (
             "Medical digital twins in healthcare, "
             "clinical applications and personalized medicine."
@@ -244,10 +286,12 @@ def reformuler_question(question):
 # ============================================================
 
 def nettoyer_espaces(texte):
+
     return re.sub(r"\s+", " ", str(texte)).strip()
 
 
 def est_reference_bibliographique(ligne):
+
     ligne = nettoyer_espaces(ligne)
 
     if not ligne:
@@ -259,26 +303,40 @@ def est_reference_bibliographique(ligne):
         return True
 
     if re.match(r"^\d{1,3}[.)]\s+", ligne):
+
         if (
             re.search(r"\b(19|20)\d{2}\b", ligne)
             or "doi" in ligne_min
             or "http" in ligne_min
         ):
+
             return True
 
-    if re.search(r"https?://(?:dx\.)?doi\.org/", ligne_min):
+    if re.search(
+        r"https?://(?:dx\.)?doi\.org/",
+        ligne_min
+    ):
+
         return True
 
-    if re.search(r"\bdoi\s*:\s*10\.\d{4,9}/", ligne_min):
+    if re.search(
+        r"\bdoi\s*:\s*10\.\d{4,9}/",
+        ligne_min
+    ):
+
         return True
 
-    if len(re.findall(r"https?://|www\.", ligne_min)) >= 2:
+    if len(
+        re.findall(r"https?://|www\.", ligne_min)
+    ) >= 2:
+
         return True
 
     return False
 
 
 def nettoyer_passage(texte):
+
     if not texte:
         return ""
 
@@ -293,6 +351,7 @@ def nettoyer_passage(texte):
     lignes_utiles = []
 
     for ligne in lignes:
+
         ligne_min = ligne.lower().strip()
 
         if re.match(
@@ -300,6 +359,7 @@ def nettoyer_passage(texte):
             r"\s*:?\s*$",
             ligne_min
         ):
+
             break
 
         if est_reference_bibliographique(ligne):
@@ -311,6 +371,7 @@ def nettoyer_passage(texte):
 
 
 def score_bibliographique(texte):
+
     texte_min = normaliser_texte(texte)
 
     indices = [
@@ -342,6 +403,7 @@ def score_bibliographique(texte):
 
 
 def passage_exploitable(texte):
+
     if not texte:
         return False
 
@@ -356,6 +418,7 @@ def passage_exploitable(texte):
         r"^(references|bibliography|bibliographie)\b",
         texte_min
     ):
+
         return False
 
     if score_bibliographique(texte_original) >= 5:
@@ -366,7 +429,10 @@ def passage_exploitable(texte):
     if len(texte_nettoye) < LONGUEUR_MIN_PASSAGE:
         return False
 
-    mots = re.findall(r"[a-zA-ZÀ-ÿ]+", texte_nettoye)
+    mots = re.findall(
+        r"[a-zA-ZÀ-ÿ]+",
+        texte_nettoye
+    )
 
     if len(mots) < 35:
         return False
@@ -385,7 +451,9 @@ def passage_exploitable(texte):
 # ============================================================
 
 def rechercher_candidats(question):
+
     requetes = reformuler_question(question)
+
     nombre_vecteurs = collection.count()
 
     if nombre_vecteurs == 0:
@@ -396,6 +464,7 @@ def rechercher_candidats(question):
     print("\nAspects recherchés :")
 
     for element in requetes:
+
         aspect = element["aspect"]
         requete = element["requete"]
 
@@ -405,7 +474,10 @@ def rechercher_candidats(question):
 
         resultats = collection.query(
             query_embeddings=[vecteur],
-            n_results=min(TOP_K_CANDIDATS, nombre_vecteurs),
+            n_results=min(
+                TOP_K_CANDIDATS,
+                nombre_vecteurs
+            ),
             include=[
                 "documents",
                 "metadatas",
@@ -418,16 +490,19 @@ def rechercher_candidats(question):
         distances = resultats["distances"][0]
 
         for i, texte in enumerate(textes):
+
             if not passage_exploitable(texte):
                 continue
 
             metadata = metadonnees[i] or {}
 
             source = metadata.get(
-                "source", "Source inconnue"
+                "source",
+                "Source inconnue"
             )
 
             chunk_id = metadata.get("chunk_id", i)
+
             numero_page = metadata.get("numero_page")
 
             texte_nettoye = nettoyer_passage(texte)
@@ -439,6 +514,7 @@ def rechercher_candidats(question):
             )
 
             if cle not in candidats:
+
                 candidats[cle] = {
                     "texte": texte_nettoye,
                     "source": source,
@@ -466,10 +542,12 @@ def rechercher_candidats(question):
 # ============================================================
 
 def reranker_candidats(candidats, requetes):
+
     if not candidats:
         return []
 
     for element in requetes:
+
         aspect = element["aspect"]
         requete = element["requete"]
 
@@ -490,11 +568,14 @@ def reranker_candidats(candidats, requetes):
         scores = modele_reranking.predict(paires)
 
         for passage, score in zip(
-            passages_concernes, scores
+            passages_concernes,
+            scores
         ):
+
             passage["scores_aspects"][aspect] = float(score)
 
     for passage in candidats:
+
         scores = passage["scores_aspects"]
 
         passage["score_reranking"] = (
@@ -516,6 +597,7 @@ def reranker_candidats(candidats, requetes):
 # ============================================================
 
 def diversifier_passages(passages, aspects=None):
+
     if not passages:
         return []
 
@@ -535,10 +617,13 @@ def diversifier_passages(passages, aspects=None):
     candidats = candidats[:TOP_K_DIVERSIFICATION]
 
     selection = []
+
     documents_vus = set()
+
     passages_vus = set()
 
     def ajouter(passage):
+
         identifiant = (
             passage["source"],
             str(passage["chunk_id"]),
@@ -552,13 +637,17 @@ def diversifier_passages(passages, aspects=None):
             return False
 
         selection.append(passage)
+
         passages_vus.add(identifiant)
+
         documents_vus.add(passage["source"])
 
         return True
 
     # Couverture des différents aspects
+
     for aspect in aspects:
+
         if len(selection) >= TOP_K_FINAL:
             break
 
@@ -576,26 +665,36 @@ def diversifier_passages(passages, aspects=None):
         trouve = False
 
         for passage in passages_aspect:
+
             if passage["source"] not in documents_vus:
+
                 if ajouter(passage):
+
                     trouve = True
                     break
 
         if not trouve:
+
             for passage in passages_aspect:
+
                 if ajouter(passage):
                     break
 
     # Diversité documentaire
+
     for passage in candidats:
+
         if len(selection) >= TOP_K_FINAL:
             break
 
         if passage["source"] not in documents_vus:
+
             ajouter(passage)
 
     # Complément avec les meilleurs passages
+
     for passage in candidats:
+
         if len(selection) >= TOP_K_FINAL:
             break
 
@@ -607,6 +706,7 @@ def diversifier_passages(passages, aspects=None):
     )
 
     for i, passage in enumerate(selection):
+
         passage["numero"] = i + 1
 
     return selection
@@ -617,13 +717,41 @@ def diversifier_passages(passages, aspects=None):
 # ============================================================
 
 def rechercher_passages(question):
+
+    # Mesure de la recherche semantique
+
+    debut_semantique = time.perf_counter()
+
     candidats, requetes = rechercher_candidats(question)
+
+    temps_semantique = (
+        time.perf_counter() - debut_semantique
+    )
+
+    print(
+        f"\n[PERFORMANCE] Recherche semantique : "
+        f"{temps_semantique:.2f} secondes"
+    )
 
     if not candidats:
         return []
 
+    # Mesure du reranking
+
+    debut_reranking = time.perf_counter()
+
     candidats = reranker_candidats(
-        candidats, requetes
+        candidats,
+        requetes
+    )
+
+    temps_reranking = (
+        time.perf_counter() - debut_reranking
+    )
+
+    print(
+        f"[PERFORMANCE] Reranking : "
+        f"{temps_reranking:.2f} secondes"
     )
 
     aspects = [
@@ -631,8 +759,22 @@ def rechercher_passages(question):
         for element in requetes
     ]
 
+    # Mesure de la diversification
+
+    debut_diversification = time.perf_counter()
+
     passages_finaux = diversifier_passages(
-        candidats, aspects
+        candidats,
+        aspects
+    )
+
+    temps_diversification = (
+        time.perf_counter() - debut_diversification
+    )
+
+    print(
+        f"[PERFORMANCE] Diversification : "
+        f"{temps_diversification:.2f} secondes"
     )
 
     print("\nAspects identifiés :", aspects)
@@ -653,14 +795,17 @@ def rechercher_passages(question):
 # ============================================================
 
 def construire_contexte(passages):
+
     blocs = []
 
     for passage in passages:
+
         numero_page = passage.get("numero_page")
 
         indication_page = ""
 
         if numero_page is not None:
+
             indication_page = (
                 f"Page du PDF : {numero_page}\n"
             )
@@ -681,24 +826,29 @@ def construire_contexte(passages):
 # ============================================================
 
 def normaliser_citations(reponse, passages):
+
     numeros_valides = {
         int(passage["numero"])
         for passage in passages
     }
 
     def citation_valide(numero):
+
         numero = int(numero)
 
         if numero in numeros_valides:
+
             return f"[Source {numero}]"
 
         return "[citation non vérifiée]"
 
     def remplacer_plage(match):
+
         debut = int(match.group(1))
         fin = int(match.group(2))
 
         if fin < debut or fin - debut > 20:
+
             return "[citation non vérifiée]"
 
         return " ".join(
@@ -714,7 +864,11 @@ def normaliser_citations(reponse, passages):
     )
 
     def remplacer_liste(match):
-        numeros = re.findall(r"\d+", match.group(1))
+
+        numeros = re.findall(
+            r"\d+",
+            match.group(1)
+        )
 
         return " ".join(
             citation_valide(numero)
@@ -743,13 +897,18 @@ def normaliser_citations(reponse, passages):
         reponse
     )
 
-    # Suppression des paragraphes composés uniquement
-    # de citations
-    paragraphes = re.split(r"\n\s*\n", reponse)
+    # Suppression des paragraphes composés
+    # uniquement de citations
+
+    paragraphes = re.split(
+        r"\n\s*\n",
+        reponse
+    )
 
     paragraphes_propres = []
 
     for paragraphe in paragraphes:
+
         paragraphe = paragraphe.strip()
 
         if not paragraphe:
@@ -782,6 +941,7 @@ def normaliser_citations(reponse, passages):
 # ============================================================
 
 def reponse_complete(reponse, done_reason=None):
+
     """
     Vérifie si la réponse paraît terminée.
 
@@ -798,6 +958,7 @@ def reponse_complete(reponse, done_reason=None):
     texte = reponse.strip()
 
     # Retirer les citations placées à la fin
+
     texte = re.sub(
         r"(?:\s*\[Source \d+\])+\s*$",
         "",
@@ -805,13 +966,20 @@ def reponse_complete(reponse, done_reason=None):
     ).strip()
 
     # Retirer les éventuels marqueurs Markdown finaux
-    texte = re.sub(r"[\s*_#]+$", "", texte).strip()
 
-    # Une phrase complète se termine normalement ainsi
-    return texte.endswith((".", "!", "?", "»", ")"))
+    texte = re.sub(
+        r"[\s*_#]+$",
+        "",
+        texte
+    ).strip()
+
+    return texte.endswith(
+        (".", "!", "?", "»", ")")
+    )
 
 
 def nettoyer_reponse_finale(reponse):
+
     """
     Nettoyage léger, sans modifier le sens.
     """
@@ -819,6 +987,7 @@ def nettoyer_reponse_finale(reponse):
     reponse = reponse.strip()
 
     # Suppression d'éventuelles balises de réflexion
+
     reponse = re.sub(
         r"<think>.*?</think>",
         "",
@@ -827,14 +996,20 @@ def nettoyer_reponse_finale(reponse):
     ).strip()
 
     # Harmoniser les titres Markdown
+
     reponse = re.sub(
-        r"(?m)^\s*#{1,6}\s*",
-        "**",
+        r"(?m)^[ \t]*#{1,6}[ \t]+(.+)$",
+        r"**\1**",
         reponse
     )
 
     # Ne pas supprimer les paragraphes
-    reponse = re.sub(r"\n{3,}", "\n\n", reponse)
+
+    reponse = re.sub(
+        r"\n{3,}",
+        "\n\n",
+        reponse
+    )
 
     return reponse.strip()
 
@@ -848,10 +1023,14 @@ def appeler_ollama(
     prompt_utilisateur,
     num_predict=NUM_PREDICT
 ):
+
+    debut_appel = time.perf_counter()
+
     response = requests.post(
         URL_OLLAMA,
         json={
             "model": MODELE_LLM,
+
             "messages": [
                 {
                     "role": "system",
@@ -862,13 +1041,17 @@ def appeler_ollama(
                     "content": prompt_utilisateur
                 }
             ],
+
             "stream": False,
+            "keep_alive": "30m",
+
             "options": {
                 "temperature": 0,
                 "num_predict": num_predict,
                 "num_ctx": NUM_CTX
             }
         },
+
         timeout=TIMEOUT_OLLAMA
     )
 
@@ -884,6 +1067,74 @@ def appeler_ollama(
 
     done_reason = resultat.get("done_reason")
 
+    temps_appel = time.perf_counter() - debut_appel
+
+    # Statistiques détaillées fournies par Ollama
+    # Les durées sont exprimées en nanosecondes
+
+    temps_chargement = (
+        resultat.get("load_duration", 0) / 1e9
+    )
+
+    temps_prompt = (
+        resultat.get("prompt_eval_duration", 0) / 1e9
+    )
+
+    temps_generation = (
+        resultat.get("eval_duration", 0) / 1e9
+    )
+
+    nombre_tokens_prompt = resultat.get(
+        "prompt_eval_count", 0
+    )
+
+    nombre_tokens_generes = resultat.get(
+        "eval_count", 0
+    )
+
+    print("\n--- PERFORMANCES OLLAMA ---")
+
+    print(
+        f"[OLLAMA] Chargement du modele : "
+        f"{temps_chargement:.2f} secondes"
+    )
+
+    print(
+        f"[OLLAMA] Traitement du prompt : "
+        f"{temps_prompt:.2f} secondes"
+    )
+
+    print(
+        f"[OLLAMA] Generation des tokens : "
+        f"{temps_generation:.2f} secondes"
+    )
+
+    print(
+        f"[OLLAMA] Tokens du prompt : "
+        f"{nombre_tokens_prompt}"
+    )
+
+    print(
+        f"[OLLAMA] Tokens generes : "
+        f"{nombre_tokens_generes}"
+    )
+
+    if temps_generation > 0:
+
+        vitesse = (
+            nombre_tokens_generes / temps_generation
+        )
+
+        print(
+            f"[OLLAMA] Vitesse de generation : "
+            f"{vitesse:.2f} tokens/seconde"
+        )
+
+    print(
+        f"[OLLAMA] Duree totale de l'appel : "
+        f"{temps_appel:.2f} secondes"
+    )
+
     return reponse, done_reason
 
 
@@ -891,13 +1142,26 @@ def appeler_ollama(
 # GENERATION DE LA REPONSE
 # ============================================================
 
+REPONSE_HORS_CORPUS = (
+    "Désolé, je n’ai pas trouvé de réponse à votre question. "
+    "Les documents de mon corpus ne contiennent pas cette information."
+)
+
+
+def est_hors_corpus(reponse):
+
+    texte = nettoyer_reponse_finale(reponse)
+
+    texte = texte.strip(" \n\r\t.*`\"'")
+
+    return texte.upper().startswith("HORS_CORPUS")
+
+
 def generer_reponse(question, passages):
+
     if not passages:
-        return (
-            "Je n'ai pas trouvé de passages suffisamment "
-            "pertinents dans le corpus documentaire pour "
-            "répondre à cette question."
-        )
+
+        return REPONSE_HORS_CORPUS
 
     contexte = construire_contexte(passages)
 
@@ -913,61 +1177,46 @@ def generer_reponse(question, passages):
         ]
     )
 
+   
     prompt_systeme = """
 Tu es un assistant scientifique spécialisé dans les
-jumeaux numériques appliqués à la médecine.
+jumeaux numériques médicaux.
 
-Tu réponds uniquement à partir des extraits documentaires
-fournis par le système RAG.
+Réponds uniquement à partir des documents fournis.
 
-RÈGLES OBLIGATOIRES :
+Si aucun document ne répond à la question,
+retourne uniquement HORS_CORPUS.
 
-1. Rédige exclusivement en français.
+REGLES OBLIGATOIRES :
 
-2. Reformule les informations des sources en français.
-   Ne recopie jamais une phrase entière en anglais.
+- Réponds en français correct et scientifique.
+- Rédige des paragraphes courts et sans répétition.
+- Chaque affirmation scientifique doit être suivie
+  d'une citation [Source N].
+- Utilise les numéros exacts des documents fournis.
+- Une réponse documentée sans citation est interdite.
+- N'invente aucune information ni aucune source.
+- Distingue les résultats expérimentaux des
+  applications cliniquement validées.
+- Respecte la longueur demandée.
+- Termine par une phrase complète.
 
-3. Réponds directement à la question.
+Exemple de format attendu :
 
-4. Utilise un style scientifique, précis et accessible.
+Les jumeaux numériques permettent de simuler
+les réponses thérapeutiques [Source 1].
 
-5. Sois synthétique. Évite les longues introductions,
-   les répétitions et les développements inutiles.
+Ils peuvent également contribuer à personnaliser
+les traitements [Source 2].
 
-6. Cite les sources sous la forme [Source 1],
-   [Source 2], etc., immédiatement après les
-   informations qu'elles soutiennent.
-
-7. Une citation doit correspondre à une information
-   réellement présente dans l'extrait associé.
-
-8. Ne cite pas une source uniquement pour augmenter
-   le nombre de références.
-
-9. N'invente aucune donnée médicale, étude,
-   statistique ou efficacité clinique.
-
-10. Distingue les possibilités théoriques des
-    applications cliniquement validées.
-
-11. Si les sources ne documentent pas suffisamment
-    un point, indique-le clairement.
-
-12. Termine toujours ta réponse par une phrase complète.
-
-13. Ne reproduis pas les références bibliographiques
-    présentes dans les extraits.
-
-14. N'ajoute pas de liste de toutes les sources à la fin.
-
-15. Ne dépasse pas la longueur demandée.
-
-IMPORTANT :
-La priorité est une réponse courte, complète,
-fidèle aux documents et correctement citée.
+Ne cite que les documents qui soutiennent réellement
+ta réponse.
 """
 
+
+
     if question_multi_aspects:
+
         consigne_structure = """
 Réponds en QUATRE paragraphes courts, dans cet ordre :
 
@@ -983,18 +1232,20 @@ Deux phrases maximum.
 **Limites actuelles :**
 Trois phrases maximum.
 
-Longueur totale : environ 160 à 210 mots.
+Longueur totale : environ 120 à 150 mots.
 
 Ne rédige ni introduction ni conclusion supplémentaire.
 Ne développe pas une rubrique si les sources
 ne permettent pas de la documenter.
 """
+
     else:
+
         consigne_structure = """
-Réponds en deux à quatre courts paragraphes,
+Réponds en deux à quatre courtSs paragraphes,
 selon les aspects réellement demandés.
 
-Longueur totale : environ 100 à 160 mots.
+Longueur totale :  environ 80 à 110 mots.
 
 N'ajoute pas de rubriques étrangères à la question.
 """
@@ -1006,21 +1257,27 @@ QUESTION :
 DOCUMENTS :
 {contexte}
 
-FORMAT ATTENDU :
+Si les documents ne permettent pas de répondre
+directement à la question, retourne uniquement HORS_CORPUS.
+
+Sinon, respecte le format suivant :
+
 {consigne_structure}
 
 RAPPELS :
 - Répondre uniquement en français.
 - Reformuler plutôt que recopier.
-- Citer uniquement les sources qui soutiennent
-  directement les affirmations.
+- Citer uniquement les sources pertinentes.
 - Ne pas dépasser la longueur indiquée.
 - Terminer par une phrase complète.
 
-RÉPONSE :
+REPONSE :
 """
 
     try:
+
+        print("\n[INFO] Premier appel à Ollama...")
+
         reponse, done_reason = appeler_ollama(
             prompt_systeme,
             prompt_utilisateur,
@@ -1028,16 +1285,24 @@ RÉPONSE :
         )
 
         if not reponse:
+
             return "Le modèle n'a pas généré de réponse."
+
+        # Détection immédiate des questions hors corpus
+
+        if est_hors_corpus(reponse):
+
+            return REPONSE_HORS_CORPUS
 
         print(
             "\nFin de génération Ollama :",
             done_reason
         )
 
-        # Si la génération a été interrompue,
-        # recommencer avec une consigne plus concise.
+        # Nouvelle tentative si la réponse est incomplète
+
         if not reponse_complete(reponse, done_reason):
+
             print(
                 "[ATTENTION] Réponse incomplète. "
                 "Nouvelle tentative plus concise..."
@@ -1050,7 +1315,10 @@ QUESTION :
 DOCUMENTS :
 {contexte}
 
-Rédige une réponse finale complète en français.
+Si aucun document ne permet de répondre à la question,
+retourne uniquement HORS_CORPUS.
+
+Sinon, rédige une réponse finale complète en français.
 
 CONTRAINTES STRICTES :
 - Maximum 130 mots.
@@ -1061,11 +1329,12 @@ CONTRAINTES STRICTES :
 - Pas de conclusion supplémentaire.
 - Ne termine jamais au milieu d'une phrase.
 
-Traite les aspects demandés par la question.
-Si un aspect n'est pas documenté, signale-le.
+Traite uniquement les aspects documentés.
 
-RÉPONSE :
+REPONSE :
 """
+
+            print("\n[INFO] Deuxieme appel à Ollama...")
 
             reponse_courte, raison_courte = appeler_ollama(
                 prompt_systeme,
@@ -1073,19 +1342,26 @@ RÉPONSE :
                 num_predict=NUM_PREDICT
             )
 
+            # Vérification après la deuxième tentative
+
+            if est_hors_corpus(reponse_courte):
+
+                return REPONSE_HORS_CORPUS
+
             if reponse_complete(
                 reponse_courte,
                 raison_courte
             ):
+
                 reponse = reponse_courte
+
             else:
+
                 print(
                     "[ATTENTION] La seconde tentative "
                     "n'est pas entièrement terminée."
                 )
 
-                # Ne conserver que les phrases complètes
-                # de la meilleure réponse disponible.
                 texte = reponse_courte or reponse
 
                 fins = list(
@@ -1096,10 +1372,13 @@ RÉPONSE :
                 )
 
                 if fins:
+
                     reponse = texte[
                         :fins[-1].end()
                     ].strip()
+
                 else:
+
                     return (
                         "Le modèle n'a pas pu produire "
                         "une réponse complète. "
@@ -1107,9 +1386,18 @@ RÉPONSE :
                     )
 
         reponse = nettoyer_reponse_finale(reponse)
-        reponse = normaliser_citations(reponse, passages)
+
+        if est_hors_corpus(reponse):
+
+            return REPONSE_HORS_CORPUS
+
+        reponse = normaliser_citations(
+            reponse,
+            passages
+        )
 
         if not reponse:
+
             return (
                 "Le modèle n'a pas pu produire "
                 "une réponse exploitable."
@@ -1118,18 +1406,21 @@ RÉPONSE :
         return reponse
 
     except requests.exceptions.Timeout:
+
         return (
             "Le modèle local a dépassé le délai "
             "de réponse autorisé."
         )
 
     except requests.exceptions.RequestException as erreur:
+
         return (
             "Erreur lors de la communication "
             f"avec Ollama : {erreur}"
         )
 
     except Exception as erreur:
+
         return f"Erreur pendant la génération : {erreur}"
 
 
@@ -1138,19 +1429,40 @@ RÉPONSE :
 # ============================================================
 
 def executer_rag(question):
+
+    debut_total = time.perf_counter()
+
     print("\n" + "=" * 60)
     print("WEB COGNITIVE ENGINE - RAG MULTI-ASPECTS")
     print("=" * 60)
 
     print("\nQUESTION :", question)
 
+    # --------------------------------------------------------
+    # 1. RECHERCHE ET RERANKING
+    # --------------------------------------------------------
+
+    debut_recherche = time.perf_counter()
+
     passages = rechercher_passages(question)
+
+    temps_recherche = (
+        time.perf_counter() - debut_recherche
+    )
+
+    print(
+        f"\n[PERFORMANCE] Recherche et reranking : "
+        f"{temps_recherche:.2f} secondes"
+    )
 
     print("\n--- SOURCES APRES RERANKING ---")
 
     for passage in passages:
+
         print(f"\n[Source {passage['numero']}]")
+
         print("Document :", passage["source"])
+
         print("Chunk :", passage["chunk_id"])
 
         numero_page = passage.get("numero_page")
@@ -1172,51 +1484,120 @@ def executer_rag(question):
             ", ".join(sorted(passage["aspects"]))
         )
 
+    # --------------------------------------------------------
+    # 2. GENERATION DE LA REPONSE
+    # --------------------------------------------------------
+
     print("\n--- REPONSE DU MODELE ---\n")
+
+    debut_generation = time.perf_counter()
 
     reponse = generer_reponse(
         question,
         passages
     )
 
+    temps_generation = (
+        time.perf_counter() - debut_generation
+    )
+
+    # --------------------------------------------------------
+    # 3. GESTION DES QUESTIONS HORS CORPUS
+    # --------------------------------------------------------
+
+    if reponse == REPONSE_HORS_CORPUS:
+
+        print("[INFO] Question hors corpus.")
+
+        sources_utilisees = []
+
+    else:
+
+        # Conserver uniquement les sources citées
+
+        numeros_cites = {
+            int(numero)
+            for numero in re.findall(
+                r"\[Source\s+(\d+)\]",
+                reponse
+            )
+        }
+
+        sources_utilisees = [
+            passage
+            for passage in passages
+            if passage["numero"] in numeros_cites
+        ]
+
+    # --------------------------------------------------------
+    # 4. AFFICHAGE DE LA REPONSE ET DES SOURCES
+    # --------------------------------------------------------
+
     print(reponse)
 
-    print("\n--- EXTRAITS DOCUMENTAIRES ---")
+    if sources_utilisees:
 
-    for passage in passages:
-        print(
-            f"\n[Source {passage['numero']}] "
-            f"{passage['source']}"
-        )
+        print("\n--- EXTRAITS DOCUMENTAIRES ---")
 
-        print("Chunk :", passage["chunk_id"])
-        print("Page PDF :", passage.get("numero_page"))
-        print("Extrait :", passage["texte"][:500])
+        for passage in sources_utilisees:
+
+            print(
+                f"\n[Source {passage['numero']}] "
+                f"{passage['source']}"
+            )
+
+            print("Chunk :", passage["chunk_id"])
+
+            print(
+                "Page PDF :",
+                passage.get("numero_page")
+            )
+
+            print(
+                "Extrait :",
+                passage["texte"][:500]
+            )
+
+    # --------------------------------------------------------
+    # 5. BILAN DES PERFORMANCES
+    # --------------------------------------------------------
+
+    temps_total = (
+        time.perf_counter() - debut_total
+    )
+
+    print("\n" + "=" * 60)
+    print("BILAN DES PERFORMANCES")
+    print("=" * 60)
+
+    print(
+        f"[PERFORMANCE] Recherche et reranking : "
+        f"{temps_recherche:.2f} secondes"
+    )
+
+    print(
+        f"[PERFORMANCE] Generation Ollama : "
+        f"{temps_generation:.2f} secondes"
+    )
+
+    print(
+        f"[PERFORMANCE] Temps total : "
+        f"{temps_total:.2f} secondes"
+    )
+
+    print(
+        f"[PERFORMANCE] Nombre de sources utilisees : "
+        f"{len(sources_utilisees)}"
+    )
+
+    print("=" * 60)
+
+    # --------------------------------------------------------
+    # 6. RESULTAT FINAL
+    # --------------------------------------------------------
 
     return {
         "question": question,
         "reponse": reponse,
-        "sources": passages
+        "sources": sources_utilisees
     }
-
-
-# ============================================================
-# INTERACTION
-# ============================================================
-
-if __name__ == "__main__":
-    while True:
-        question = input(
-            "\nPose ta question (ou 'quitter') : "
-        ).strip()
-
-        if question.lower() in [
-            "quitter", "exit", "q"
-        ]:
-            print("Fin du programme.")
-            break
-
-        if not question:
-            continue
-
-        executer_rag(question)
