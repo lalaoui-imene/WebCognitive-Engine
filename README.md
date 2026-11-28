@@ -28,10 +28,16 @@ L'application propose deux espaces complémentaires.
 - Saisie de questions en langage naturel.
 - Recherche sémantique dans le corpus scientifique.
 - Reclassement des passages pertinents par reranking.
-- Génération de réponses en français avec un modèle de langage local.
-- Affichage des références documentaires.
+- Diversification des sources documentaires.
+- Génération de réponses en français avec le modèle local Qwen2.5:3b.
+- Affichage des références directement dans les réponses.
+- Affichage uniquement des sources effectivement citées.
 - Identification du fichier source et du numéro de page pour les PDF.
 - Consultation des extraits scientifiques retrouvés.
+- Gestion des questions hors corpus avec un message explicite
+  lorsque l'information demandée n'est pas disponible.
+- Absence de références documentaires en cas de réponse hors corpus.
+- Optimisation du temps de génération des réponses.
 
 ### Analyse du corpus
 
@@ -122,7 +128,7 @@ Interface web Streamlit
 | ChromaDB | Stockage et recherche vectorielle |
 | Sentence Transformers | Génération des embeddings |
 | all-MiniLM-L6-v2 | Modèle d'embedding |
-| Cross-Encoder MiniLM | Reranking des passages |
+|| cross-encoder/ms-marco-MiniLM-L-6-v2 | Reranking des passages |
 | Ollama | Exécution locale du modèle de langage |
 | qwen2.5:3b | Génération des réponses |
 | FastAPI | API REST |
@@ -149,6 +155,7 @@ Les principaux fichiers Python sont regroupés dans le dossier `src`.
 | `dashboard.py` | Visualisations du corpus |
 | `app.py` | Application principale et navigation |
 | `evaluation_rag.py` | Évaluation du système RAG |
+| `test_chunking.py` | Vérification de la segmentation des documents en chunks |
 
 ### Répertoires de données
 
@@ -170,7 +177,20 @@ Les répertoires de données locales ne sont pas tous publiés sur GitHub. Ils p
 
 - Python et Git installés.
 - Ollama installé pour exécuter le modèle local `qwen2.5:3b`.
-- Un corpus documentaire disponible localement pour construire la base ChromaDB.
+- Une connexion Internet lors de la première installation
+  pour télécharger les dépendances et les modèles.
+- Un espace disque suffisant pour stocker les modèles,
+  les documents et la base vectorielle ChromaDB.
+- Un corpus documentaire disponible localement pour
+  construire la base ChromaDB.
+
+L'application peut fonctionner sur un ordinateur sans
+GPU dédié. Les temps de génération dépendent cependant
+des ressources matérielles disponibles.
+
+Une fois les dépendances et les modèles téléchargés,
+le système peut fonctionner localement sans connexion
+Internet et sans API commerciale de génération de texte.
 
 **Important :** les 34 documents scientifiques sont disponibles dans le dossier `corpus_complet/` du dépôt GitHub. La base vectorielle `chroma_db/` et les données intermédiaires doivent être reconstruites localement en suivant les étapes ci-dessous.
 
@@ -406,6 +426,56 @@ Cette expérience valide le fonctionnement de la chaîne de préparation et d'in
 
 Elle ne constitue pas à elle seule une validation complète de la précision scientifique des réponses générées.
 
+### Optimisation des performances du système RAG
+
+Une optimisation du pipeline RAG a été réalisée afin de
+réduire le temps de réponse de l'assistant scientifique,
+notamment sur les ordinateurs sans GPU dédié.
+
+Les principales améliorations apportées sont :
+
+- Remplacement du modèle Qwen2.5:7b par Qwen2.5:3b.
+- Optimisation des instructions transmises au modèle.
+- Réduction du nombre maximal de tokens générés.
+- Adaptation de la longueur des réponses à la complexité
+  des questions.
+- Maintien du modèle en mémoire pendant 30 minutes.
+- Mesure des temps de recherche, de reranking et de génération.
+
+#### Comparaison des performances
+
+Le test a été réalisé sur la question suivante :
+
+> Comment les jumeaux numériques peuvent-ils améliorer
+> la personnalisation des traitements en oncologie ?
+
+| Indicateur | Avant optimisation | Après optimisation |
+|---|---:|---:|
+| Modèle utilisé | Qwen2.5:7b | Qwen2.5:3b |
+| Temps de recherche | 3,93 s | 7,86 s |
+| Temps de génération | 144,12 s | 43,36 s |
+| Temps de réponse total | 148,06 s | 51,23 s |
+| Nombre de sources citées | 3 | 3 |
+
+L'optimisation a permis de réduire le temps de réponse
+total de 65,4 %, soit un gain de 96,83 secondes sur
+la question testée.
+
+Le temps de réponse est ainsi passé de près de
+2 minutes et 30 secondes à moins d'une minute.
+
+Ces résultats correspondent à un test réalisé localement
+sur un ordinateur utilisant le processeur (CPU) pour
+la génération des réponses.
+
+Les performances peuvent varier selon les ressources
+matérielles, la complexité des questions et la longueur
+des réponses générées.
+
+Cette comparaison mesure les performances temporelles.
+Elle ne constitue pas une validation de l'équivalence
+de la qualité scientifique des deux modèles.
+
 ### Points à surveiller
 
 - Pertinence des passages sélectionnés.
@@ -434,16 +504,25 @@ Les réponses générées constituent une aide à l'exploration documentaire et 
 
 ## 10. Perspectives d'amélioration
 
+## 10. Perspectives d'amélioration
+
 Plusieurs évolutions peuvent être envisagées :
 
-- Élargissement du corpus scientifique.
-- Évaluation systématique des réponses sur un jeu de questions de référence.
-- Vérification plus stricte de la correspondance entre citations et passages.
-- Optimisation des performances du pipeline RAG.
-- Amélioration de la navigation entre les réponses et les documents originaux.
+- Élargissement et actualisation du corpus scientifique.
+- Évaluation systématique des réponses sur un jeu de
+  questions de référence.
+- Vérification plus stricte de la correspondance entre
+  les affirmations scientifiques et leurs citations.
+- Poursuite de l'optimisation des performances du
+  pipeline RAG.
+- Amélioration de la détection des questions hors corpus.
+- Affichage progressif des réponses pendant leur génération
+  (streaming).
+- Amélioration de la navigation entre les réponses et
+  les documents originaux.
 - Enrichissement des visualisations statistiques.
-- Automatisation de la préparation du corpus et de la reconstruction de ChromaDB.
-
+- Automatisation de la préparation du corpus et de la
+  reconstruction de ChromaDB.
 ---
 
 ## 11. Conclusion
