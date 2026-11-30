@@ -1,6 +1,7 @@
 ﻿
 from pathlib import Path
 import json
+import traceback
 
 from pydantic import BaseModel, Field
 import chromadb
@@ -38,7 +39,7 @@ TAILLE_LOT = 100
 
 
 # ============================================================
-# CONNEXION À CHROMADB
+# CONNEXION A CHROMADB
 # ============================================================
 
 client = chromadb.PersistentClient(
@@ -79,8 +80,8 @@ def accueil():
 @app.post("/index")
 def indexer_documents():
 
-    # On utilise les chunks déjà vectorisés avec leurs pages.
-    # On ne redécoupe pas les PDF.
+    # Utilisation des chunks déjà vectorisés
+    # avec leurs numéros de page.
 
     fichiers_json = sorted(
         DATA_VECTORS_DIR.glob("*.json")
@@ -107,7 +108,7 @@ def indexer_documents():
         try:
 
             # ------------------------------------------------
-            # 1. LECTURE DU DOCUMENT VECTORISÉ
+            # 1. LECTURE DU DOCUMENT VECTORISE
             # ------------------------------------------------
 
             with open(
@@ -127,7 +128,7 @@ def indexer_documents():
                 )
 
             # ------------------------------------------------
-            # 2. PRÉPARATION DES DONNÉES
+            # 2. PREPARATION DES DONNEES
             # ------------------------------------------------
 
             ids = []
@@ -154,7 +155,9 @@ def indexer_documents():
                     )
                 }
 
-                # Ajouter la page uniquement si disponible
+                # Ajouter la page uniquement
+                # si elle est disponible.
+
                 numero_page = chunk.get(
                     "numero_page"
                 )
@@ -171,7 +174,7 @@ def indexer_documents():
                 metadonnees.append(metadata)
 
             # ------------------------------------------------
-            # 3. VÉRIFICATION DES CHUNKS EXISTANTS
+            # 3. VERIFICATION DES CHUNKS EXISTANTS
             # ------------------------------------------------
 
             indices_manquants = []
@@ -219,18 +222,22 @@ def indexer_documents():
                 ]
 
                 collection.upsert(
+
                     ids=[
                         ids[index]
                         for index in indices
                     ],
+
                     documents=[
                         textes[index]
                         for index in indices
                     ],
+
                     embeddings=[
                         embeddings[index]
                         for index in indices
                     ],
+
                     metadatas=[
                         metadonnees[index]
                         for index in indices
@@ -254,6 +261,12 @@ def indexer_documents():
 
         except Exception as erreur:
 
+            print(
+                f"Erreur d'indexation : {fichier_json.name}"
+            )
+
+            traceback.print_exc()
+
             erreurs.append({
                 "fichier": fichier_json.name,
                 "erreur": str(erreur)
@@ -269,17 +282,25 @@ def indexer_documents():
             if not erreurs
             else "partiel"
         ),
+
         "collection": NOM_COLLECTION,
+
         "documents_traites": documents_traites,
+
         "chunks_traites": chunks_traites,
+
         "chunks_ajoutes": chunks_ajoutes,
+
         "chunks_existants": chunks_existants,
+
         "nombre_erreurs": len(erreurs),
+
         "vecteurs_en_base": collection.count(),
+
         "modele_embedding": NOM_MODELE,
+
         "erreurs": erreurs
     }
-
 
 
 # ============================================================
@@ -300,105 +321,52 @@ def poser_question(donnees: QuestionRAG):
 
         from src.rag import executer_rag
 
-        # 1. Exécution du pipeline RAG
+        # ----------------------------------------------------
+        # 1. EXECUTION DU PIPELINE RAG
+        # ----------------------------------------------------
 
         resultat = executer_rag(
             donnees.question
         )
 
         reponse = resultat["reponse"]
-        passages = resultat.get("sources", [])
 
-        # 2. Construction des sources pertinentes
+        passages = resultat.get(
+            "sources",
+            []
+        )
+
+        # ----------------------------------------------------
+        # 2. CONSTRUCTION DES SOURCES PERTINENTES
+        # ----------------------------------------------------
 
         sources = []
 
         for passage in passages:
 
             source = {
+
                 "numero": passage["numero"],
+
                 "document": passage["source"],
-                "numero_page": passage.get("numero_page"),
+
+                "numero_page": passage.get(
+                    "numero_page"
+                ),
+
                 "chunk_id": passage["chunk_id"],
-                "score_reranking": passage["score_reranking"],
-                "extrait": passage["texte"][:500]
-            }
 
-            sources.append(source)
-
-        # 3. Réponse JSON
-
-        return {
-            "question": donnees.question,
-            "reponse": reponse,
-            "nombre_sources": len(sources),
-            "sources": sources
-        }
-
-    except HTTPException:
-
-        raise
-
-    except Exception as erreur:
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(erreur)
-        )
-
-        # ----------------------------------------------------
-        # 1. RECHERCHE DES PASSAGES
-        # ----------------------------------------------------
-
-        passages = rechercher_passages(
-            donnees.question
-        )
-
-        if not passages:
-
-            raise HTTPException(
-                status_code=404,
-                detail=(
-                    "Aucun passage pertinent trouvé."
-                )
-            )
-
-        # ----------------------------------------------------
-        # 2. GÉNÉRATION AVEC OLLAMA
-        # ----------------------------------------------------
-
-        reponse = generer_reponse(
-            donnees.question,
-            passages
-        )
-
-        # ----------------------------------------------------
-        # 3. CONSTRUCTION DES SOURCES
-        # ----------------------------------------------------
-
-        sources = []
-
-        for passage in passages:
-
-            numero_page = passage.get(
-                "numero_page"
-            )
-
-            source = {
-                "numero": passage["numero"],
-                "document": passage["source"],
-                "numero_page": numero_page,
-                "chunk_id": passage["chunk_id"],
                 "score_reranking": passage[
                     "score_reranking"
                 ],
+
                 "extrait": passage["texte"][:500]
             }
 
             sources.append(source)
 
         # ----------------------------------------------------
-        # 4. RÉPONSE JSON
+        # 3. REPONSE JSON
         # ----------------------------------------------------
 
         return {
@@ -414,8 +382,38 @@ def poser_question(donnees: QuestionRAG):
 
     except Exception as erreur:
 
+        # ----------------------------------------------------
+        # AFFICHAGE DETAILLE DE L'ERREUR
+        # ----------------------------------------------------
+
+        print("\n" + "=" * 60)
+
+        print("ERREUR DANS LE PIPELINE RAG")
+
+        print("=" * 60)
+
+        print(
+            "Question :",
+            donnees.question
+        )
+
+        print(
+            "Type d'erreur :",
+            type(erreur).__name__
+        )
+
+        print(
+            "Message :",
+            str(erreur)
+        )
+
+        print("\nDETAIL DE L'ERREUR :\n")
+
+        traceback.print_exc()
+
+        print("=" * 60)
+
         raise HTTPException(
             status_code=500,
             detail=str(erreur)
-        )
-
+        ) from erreur
